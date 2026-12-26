@@ -7,10 +7,7 @@
  * that Appearance settings and ⌘K should be able to drive too, while the
  * statusbar picker is an authoring tool most users never need.
  *
- * Ships OFF (`defaultEnabled: false`): it inventories in Capabilities → Plugins and
- * registers nothing until the switch is flipped. With it off, `$accentOverride`
- * stays null and `retintTheme` is never called — themes paint exactly as
- * authored.
+ * Local fork of NousResearch Accent Picker 1.1.1. Independent commands and storage.
  */
 
 import type { HermesPlugin, PaletteContribution } from '@hermes/plugin-sdk'
@@ -22,11 +19,11 @@ const STORAGE_KEY = 'accent'
 const FILE_NAME = 'accent.txt'
 
 const plugin: HermesPlugin = {
-  id: 'accent',
-  name: 'Accent Picker',
+  id: 'accent-picker-monet',
+  name: 'Accent Picker · 莫奈',
   description:
-    'Pick the theme accent from an OKLCH color picker in the status bar; the palette re-derives live. The pick is saved and restored on the next launch.',
-  defaultEnabled: false,
+    '从图片提取莫奈色板、吸取屏幕颜色，或用 OKLCH 调色。只在本机处理，自动记忆主题色。',
+  defaultEnabled: true,
   register(ctx) {
     // The pick is the plugin's own saved setting, applied as the live override.
     // Disabling the plugin clears the override (the saved pick stays), so no
@@ -95,6 +92,10 @@ const plugin: HermesPlugin = {
       }, 400)
     }
 
+    // Inherit a live preview only on the very first activation; explicit resets stay null.
+    const inherited = $accentOverride.get()
+    if (stored === undefined && inherited) persist(inherited)
+
     ctx.onDispose(() => {
       disposed = true
       clearTimeout(fileTimer)
@@ -120,8 +121,8 @@ const plugin: HermesPlugin = {
         id: 'reset',
         area: PALETTE_AREA,
         data: {
-          id: 'accent.reset',
-          label: 'Accent: reset to the theme default',
+          id: 'accent-picker-monet.reset',
+          label: '莫奈：重置主题色',
           keywords: ['accent', 'color', 'theme', 'reset', 'default'],
           run: () => persist(null)
         } satisfies PaletteContribution
@@ -130,8 +131,8 @@ const plugin: HermesPlugin = {
         id: 'copy',
         area: PALETTE_AREA,
         data: {
-          id: 'accent.copy',
-          label: 'Accent: copy the current color',
+          id: 'accent-picker-monet.copy',
+          label: '莫奈：复制当前主题色',
           keywords: ['accent', 'color', 'hex', 'copy', 'clipboard'],
           run: () => {
             const hex = $accentOverride.get()

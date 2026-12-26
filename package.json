@@ -1,14 +1,18 @@
 {
-  "name": "hermes-desktop-accent-picker",
-  "version": "1.0.0",
+  "name": "accent-picker-monet",
+  "version": "1.1.1-monet.1",
   "private": true,
-  "description": "OKLCH accent colour picker for the Hermes Desktop status bar — a theme-authoring tool that retints the whole app live.",
+  "description": "Local Hermes Desktop accent picker with Material You image palette and screen eyedropper",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/plugin.tsx --bundle --format=esm --platform=browser --jsx=automatic --external:@hermes/plugin-sdk --external:react --external:react/jsx-runtime --outfile=desktop/plugin.js"
+    "build": "esbuild src/plugin.tsx --bundle --format=esm --platform=browser --jsx=automatic --external:@hermes/plugin-sdk --external:react --external:react/jsx-runtime --outfile=desktop/plugin.js",
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.1"
+  },
+  "dependencies": {
+    "@material/material-color-utilities": "0.4.0"
   }
 }

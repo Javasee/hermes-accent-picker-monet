@@ -33,6 +33,7 @@ import {
   useTheme,
   useValue
 } from '@hermes/plugin-sdk'
+import { extract } from './monet'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 // Named reference points, with their OKLCH hue — the ones worth comparing while
@@ -204,6 +205,49 @@ function AccentPicker({ persist }: { persist: (hex: null | string) => void }) {
   const [lch, setLch] = useState<Oklch>(() => hexToOklch(painted) ?? { l: 0.5, c: 0.15, h: 260 })
   const [text, setText] = useState(painted)
 
+  const [note, setNote] = useState('')
+  const [colors, setColors] = useState<string[]>([])
+  const fileRef = useRef<HTMLInputElement>(null)
+  const generation = useRef(0)
+  useEffect(() => () => { generation.current++ }, [])
+  const select = (hex: string | null) => {
+    generation.current++
+    setNote('')
+    if (hex === null) setColors([])
+    if (hex) {
+      const value = hexToOklch(hex)
+      if (value) setLch(value)
+      setText(hex)
+    }
+    persist(hex)
+  }
+  const load = async (file?: File) => {
+    if (!file) return
+    const ticket = ++generation.current
+    setNote('正在提取…')
+    try {
+      const palette = await extract(file)
+      if (ticket !== generation.current) return
+      setColors(palette)
+      select(palette[0])
+      setNote(`已提取 ${palette.length} 色，点色块切换`)
+    } catch (e) {
+      if (ticket === generation.current) setNote(e instanceof Error ? e.message : '图片读取失败')
+    }
+  }
+  const sample = async () => {
+    const Picker = (window as any).EyeDropper
+    if (!Picker) { setNote('此窗口不支持屏幕取色'); return }
+    const ticket = ++generation.current
+    setNote('')
+    try {
+      const { sRGBHex } = await new Picker().open()
+      if (ticket === generation.current) select(sRGBHex)
+    } catch (e) {
+      if (ticket === generation.current && (e as Error)?.name !== 'AbortError') setNote('屏幕取色失败')
+    }
+  }
+
   // Follow the painted accent when it changes from outside this control — but
   // never mid-drag, which would fight the user's own pointer.
   const dragging = useRef(false)
@@ -215,6 +259,8 @@ function AccentPicker({ persist }: { persist: (hex: null | string) => void }) {
   }, [painted])
 
   const commit = (next: Oklch) => {
+    generation.current++
+    setNote('')
     dragging.current = true
     setLch(next)
     const hex = oklchToHex(next)
@@ -229,7 +275,9 @@ function AccentPicker({ persist }: { persist: (hex: null | string) => void }) {
   const ratio = contrastRatio(painted, surface.sidebarBackground ?? surface.background)
 
   return (
-    <div className="flex flex-col gap-2 p-2" style={{ width: FIELD_W + 16 }}>
+    <div data-monet-panel="" className="flex flex-col gap-2 p-2" style={{ width: FIELD_W + 16 }}
+      onDragOver={e => { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy' }}
+      onDrop={e => { e.preventDefault(); e.stopPropagation(); void load(e.dataTransfer.files[0]) }}>
       <ChromaLightnessField hue={lch.h} lch={lch} onPick={(l, c) => commit({ ...lch, c, l })} />
       <HueRail lch={lch} onPick={h => commit({ ...lch, h })} />
 
@@ -238,6 +286,8 @@ function AccentPicker({ persist }: { persist: (hex: null | string) => void }) {
         <input
           className="min-w-0 flex-1 rounded-sm border border-(--dt-border) bg-transparent px-1.5 py-0.5 font-mono text-[11px] uppercase"
           onChange={event => {
+            generation.current++
+            setNote('')
             setText(event.target.value)
             persist(event.target.value)
           }}
@@ -246,23 +296,31 @@ function AccentPicker({ persist }: { persist: (hex: null | string) => void }) {
         />
         <button
           className="shrink-0 rounded-sm border border-(--dt-border) px-1.5 py-0.5 text-[11px]"
-          onClick={() => persist(null)}
+          onClick={() => select(null)}
           type="button"
         >
-          reset
+          重置
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: '4px' }}>
-        {SWATCHES.map(swatch => (
-          <button
-            className="size-5 rounded-sm border border-(--dt-border)"
-            key={swatch.hex}
-            onClick={() => persist(swatch.hex)}
-            style={{ background: swatch.hex }}
-            title={`${swatch.name} · ${swatch.hex}`}
-            type="button"
-          />
+      <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => {
+        const file = e.target.files?.[0]; e.target.value = ''; void load(file)
+      }} />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <button type="button" className="rounded-sm border border-(--dt-border) hover:bg-(--chrome-action-hover)" style={{ height: 26, fontSize: 12 }}
+          title="选择图片，也可把图片拖到面板上" onClick={() => fileRef.current?.click()}>图片取色</button>
+        <button type="button" className="rounded-sm border border-(--dt-border) hover:bg-(--chrome-action-hover)" style={{ height: 26, fontSize: 12 }}
+          title="从屏幕吸取颜色 · Esc 取消" onClick={sample}>屏幕取色</button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${colors.length || SWATCHES.length}, minmax(0, 1fr))`, gap: 5 }}>
+        {(colors.length ? colors.map((hex,i) => ({hex, name: `莫奈 ${i+1}`})) : SWATCHES).map(swatch => (
+          <button key={swatch.hex} className="rounded-sm border border-(--dt-border)"
+            data-monet-color={colors.length ? swatch.hex : undefined}
+            aria-label={`${swatch.name} · ${swatch.hex}`}
+            aria-pressed={override?.toLowerCase() === swatch.hex.toLowerCase()}
+            onClick={() => select(swatch.hex)}
+            style={{ height: 21, background: swatch.hex, outline: override?.toLowerCase() === swatch.hex.toLowerCase() ? '1px solid var(--ui-text-secondary)' : undefined, outlineOffset: 1 }}
+            title={`${swatch.name} · ${swatch.hex}`} type="button" />
         ))}
       </div>
 
@@ -283,10 +341,10 @@ function AccentPicker({ persist }: { persist: (hex: null | string) => void }) {
       {/* Always occupies its row, even when empty — this line appears exactly
           when a pick needs adapting, which is mid-drag, and a mounting <p>
           would grow the panel while the pointer is inside it. */}
-      <p className="h-3 font-mono text-[10px] leading-tight text-(--ui-text-tertiary)">
-        {override && override.toLowerCase() !== painted.toLowerCase()
+      <p role="status" className="font-mono text-[10px] text-(--ui-text-tertiary)" style={{ lineHeight: '16px', minHeight: 16 }}>
+        {note || (override && override.toLowerCase() !== painted.toLowerCase()
           ? `picked ${override} → ${painted} for contrast`
-          : '\u00a0'}
+          : '可拖入图片提取莫奈色板')}
       </p>
     </div>
   )
@@ -300,7 +358,7 @@ export function AccentPickerTrigger({ persist }: { persist: (hex: null | string)
       <PopoverTrigger asChild>
         <button
           className="inline-flex h-full items-center gap-1.5 px-1.5 text-[0.6875rem] text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
-          title="Accent color (dev)"
+          title="莫奈取色 · 主题色"
           type="button"
         >
           <span

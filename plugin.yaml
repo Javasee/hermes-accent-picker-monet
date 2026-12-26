@@ -1,12 +1,9 @@
-name: accent-picker
-label: Accent Picker
-version: 1.1.1
-author: NousResearch
-homepage: https://github.com/NousResearch/hermes-official-plugins/tree/main/accent-picker
+name: accent-picker-monet
+label: Accent Picker · 莫奈
+version: 1.1.1-monet.1
+author: Javasee
+homepage: https://github.com/Javasee/hermes-accent-picker-monet
 description: >
-  OKLCH accent colour picker for the Hermes Desktop status bar. Drag it and the
-  whole theme retints live; the palette re-derives from the one colour you pick.
-  The pick is saved in the plugin's own storage and restored on the next
-  launch; reset returns to the theme's own accent.
-  Desktop-only (desktop/plugin.js); no agent tools, hooks or env vars.
+  Independent Hermes Desktop accent picker based on Nous Research Accent Picker 1.1.1.
+  Local Material You image palettes, screen eyedropper and persistent OKLCH colors.
 tags: [desktop, theme, appearance]

@@ -84,6 +84,19 @@ function enablePlugin(plugin, storage, disk, { readDelayMs = 5 } = {}) {
   }
 }
 
+test('first activation inherits a live override only if no saved preference exists', async () => {
+  const {plugin,getOverride}=loadBundle()
+  const old=enablePlugin(plugin,new Map([['accent','#7c6679']]),{text:null})
+  const storage=new Map(), disk={text:null}
+  const fresh=enablePlugin(plugin,storage,disk)
+  assert.equal(storage.get('accent'),'#7c6679')
+  old.dispose();fresh.dispose()
+  const next=enablePlugin(plugin,storage,disk)
+  assert.equal(getOverride(),'#7c6679')
+  next.reset();next.dispose()
+  assert.equal(storage.get('accent'),null)
+})
+
 test('disabling during in-flight startup readText (with empty storage) does not strand accent override', async () => {
   const { plugin, getOverride } = loadBundle()
   const p = enablePlugin(plugin, new Map(), { text: '#112233' }, { readDelayMs: 15 })
